@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>订阅管理 - 生活小工具</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back" href="index.html">← 首页</a>
+  <h1>🔁 订阅管理</h1>
+</header>
+
+<main class="container">
+  <div class="stats">
+    <div class="stat"><div class="stat-label">每月合计（折算）</div><div class="stat-value" id="monthTotal">¥0.00</div></div>
+    <div class="stat"><div class="stat-label">每年合计（折算）</div><div class="stat-value" id="yearTotal">¥0.00</div></div>
+    <div class="stat"><div class="stat-label">订阅数</div><div class="stat-value" id="subCount">0</div></div>
+  </div>
+
+  <div class="card" id="soonCard" style="display:none">
+    <h2>⏰ 近期扣费提醒</h2>
+    <ul class="list" id="soonList"></ul>
+  </div>
+
+  <div class="card">
+    <h2>添加订阅</h2>
+    <label for="name">订阅名称</label>
+    <input type="text" id="name" placeholder="例如：视频会员、云盘、话费套餐">
+    <div class="row">
+      <div>
+        <label for="amount">金额（元 / 每期）</label>
+        <input type="number" id="amount" min="0" step="0.01" placeholder="例如 15">
+      </div>
+      <div>
+        <label for="cycle">扣费周期</label>
+        <select id="cycle">
+          <option value="1">每月</option>
+          <option value="3">每季度</option>
+          <option value="12">每年</option>
+        </select>
+      </div>
+    </div>
+    <label for="firstDate">首次扣费日期（或最近一次扣费日）</label>
+    <input type="date" id="firstDate">
+    <label for="note">备注（可选）</label>
+    <input type="text" id="note" placeholder="例如：自动续费、家庭套餐">
+    <button class="btn btn-block" id="addBtn">添加订阅</button>
+    <p class="muted">下次扣费日按周期自动推算；按月订阅填每月扣费那天即可。</p>
+  </div>
+
+  <div class="card">
+    <h2>我的订阅</h2>
+    <ul class="list" id="list"></ul>
+  </div>
+</main>
+
+<script src="js/common.js"></script>
+<script>
+// 订阅管理：数据存在 localStorage，键 life-tools-dingyue
+const KEY = 'life-tools-dingyue';
+let subs = loadJSON(KEY, []);
+
+$('#firstDate').value = todayStr();
+
+const CYCLE_LABEL = { 1: '每月', 3: '每季度', 12: '每年' };
+
+/** 日期加 n 个月，月末自动收敛（如 1 月 31 日 + 1 月 = 2 月 28 日） */
+function addMonths(d, n) {
+  const day = d.getDate();
+  const target = new Date(d.getFullYear(), d.getMonth() + n, 1);
+  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  target.setDate(Math.min(day, lastDay));
+  return target;
+}
+
+/** 按周期推算下一次扣费日（>= 今天），每次都以首次扣费日为锚点，避免月末日期漂移 */
+function nextBilling(first, cycle) {
+  const start = parseDate(first);
+  const today = parseDate(todayStr());
+  let k = 0;
+  let d = start;
+  while (d < today) {
+    k += 1;
+    d = addMonths(start, k * cycle);
+  }
+  return d;
+}
+
+/** 每月折算金额 */
+function monthlyAmount(s) {
+  return Math.round((s.amount / s.cycle) * 100) / 100;
+}
+
+function render() {
+  const today = todayStr();
+
+  // 统计：每月折算合计、每年折算合计
+  const monthTotal = subs.reduce((sum, s) => sum + monthlyAmount(s), 0);
+  $('#monthTotal').textContent = fmtMoney(monthTotal);
+  $('#yearTotal').textContent = fmtMoney(monthTotal * 12);
+  $('#subCount').textContent = subs.length;
+
+  // 带下次扣费日排序
+  const rows = subs.map(s => ({ ...s, next: nextBilling(s.firstDate, s.cycle) }))
+    .sort((a, b) => a.next - b.next);
+
+  // 7 天内扣费提醒
+  const soon = rows.filter(r => diffDays(today, todayStr(r.next)) <= 7);
+  $('#soonCard').style.display = soon.length ? '' : 'none';
+  $('#soonList').innerHTML = soon.map(r => {
+    const left = diffDays(today, todayStr(r.next));
+    const text = left === 0 ? '今天扣费' : `${left} 天后扣费`;
+    return `<li class="item">
+      <div class="item-main">
+        <div class="item-title">${esc(r.name)}</div>
+        <div class="item-sub">${esc(CYCLE_LABEL[r.cycle])} · ${fmtMoney(r.amount)}</div>
+      </div>
+      <span class="${left <= 1 ? 'overdue' : ''}">${text}</span>
+    </li>`;
+  }).join('');
+
+  // 全部列表
+  $('#list').innerHTML = rows.length
+    ? rows.map(r => {
+        const left = diffDays(today, todayStr(r.next));
+        const nextText = left === 0
+          ? '今天扣费'
+          : `${todayStr(r.next)}（${left} 天后）`;
+        return `<li class="item">
+          <div class="item-main">
+            <div class="item-title">${esc(r.name)} <span class="badge">${esc(CYCLE_LABEL[r.cycle])}</span></div>
+            <div class="item-sub">${fmtMoney(r.amount)} / 期 · 月均 ${fmtMoney(monthlyAmount(r))}${r.note ? ' · ' + esc(r.note) : ''}</div>
+            <div class="item-sub">下次扣费：${nextText}</div>
+          </div>
+          <button class="btn btn-small btn-danger" onclick="delSub('${r.id}')">取消</button>
+        </li>`;
+      }).join('')
+    : '<p class="empty">还没有订阅，添加一个看看吧</p>';
+}
+
+function delSub(id) {
+  if (!confirm('确定取消这条订阅吗？（只是从本工具里删除，不会真的退订）')) return;
+  subs = subs.filter(s => s.id !== id);
+  saveJSON(KEY, subs);
+  render();
+}
+
+$('#addBtn').onclick = () => {
+  const name = $('#name').value.trim();
+  const amount = parseFloat($('#amount').value);
+  const firstDate = $('#firstDate').value;
+  if (!name) { toast('请填写订阅名称'); return; }
+  if (!amount || amount <= 0) { toast('请填写大于 0 的金额'); return; }
+  if (!firstDate) { toast('请选择扣费日期'); return; }
+  subs.push({
+    id: uid(),
+    name,
+    amount: Math.round(amount * 100) / 100,
+    cycle: parseInt($('#cycle').value, 10),
+    firstDate,
+    note: $('#note').value.trim(),
+  });
+  saveJSON(KEY, subs);
+  $('#name').value = '';
+  $('#amount').value = '';
+  $('#note').value = '';
+  toast('已添加订阅');
+  render();
+};
+
+render();
+</script>
+</body>
+</html>
