@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>待办事项 - 生活小工具</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back" href="index.html">← 首页</a>
+  <h1>✅ 待办事项</h1>
+</header>
+
+<main class="container">
+  <div class="card">
+    <label for="text">待办内容</label>
+    <input type="text" id="text" placeholder="例如：交水电费" autocomplete="off">
+    <div class="row">
+      <div>
+        <label for="priority">优先级</label>
+        <select id="priority">
+          <option value="high">🔴 高</option>
+          <option value="medium" selected>🟡 中</option>
+          <option value="low">🟢 低</option>
+        </select>
+      </div>
+      <div>
+        <label for="due">截止日期（可选）</label>
+        <input type="date" id="due">
+      </div>
+    </div>
+    <button class="btn btn-block" id="addBtn">添加待办</button>
+  </div>
+
+  <div class="card">
+    <div class="btn-row" style="justify-content:flex-start">
+      <button class="btn btn-small" data-filter="all">全部</button>
+      <button class="btn btn-small btn-ghost" data-filter="active">待办</button>
+      <button class="btn btn-small btn-ghost" data-filter="done">已完成</button>
+    </div>
+    <ul class="list" id="list" style="margin-top:8px"></ul>
+  </div>
+</main>
+
+<script src="js/common.js"></script>
+<script>
+// 待办事项：数据存在 localStorage，键 life-tools-daiban
+const KEY = 'life-tools-daiban';
+const PRI = { high: { label: '高', cls: 'badge-high' }, medium: { label: '中', cls: 'badge-medium' }, low: { label: '低', cls: 'badge-low' } };
+const PRI_W = { high: 0, medium: 1, low: 2 };
+
+let todos = loadJSON(KEY, []);
+let filter = 'all';
+
+function sorted() {
+  return [...todos].sort((a, b) => {
+    if (a.done !== b.done) return a.done - b.done;              // 未完成在前
+    if (PRI_W[a.priority] !== PRI_W[b.priority]) return PRI_W[a.priority] - PRI_W[b.priority];
+    if (a.due && b.due) return a.due.localeCompare(b.due);      // 截止早的在前
+    if (a.due) return -1;
+    if (b.due) return 1;
+    return b.created - a.created;
+  });
+}
+
+function render() {
+  $$('[data-filter]').forEach(b => {
+    b.className = 'btn btn-small' + (b.dataset.filter === filter ? '' : ' btn-ghost');
+  });
+  const list = sorted().filter(t =>
+    filter === 'all' ? true : filter === 'active' ? !t.done : t.done
+  );
+  const today = todayStr();
+  $('#list').innerHTML = list.length
+    ? list.map(t => {
+        const overdue = !t.done && t.due && t.due < today;
+        const p = PRI[t.priority];
+        return `
+        <li class="item">
+          <input type="checkbox" class="check" ${t.done ? 'checked' : ''} onchange="toggleTodo('${t.id}')">
+          <div class="item-main">
+            <div class="item-title ${t.done ? 'done' : ''}">${esc(t.text)}</div>
+            <div class="item-sub">
+              <span class="badge ${p.cls}">${p.label}</span>
+              ${t.due ? `<span class="${overdue ? 'overdue' : ''}"> 截止 ${esc(t.due)}${overdue ? '（已过期）' : ''}</span>` : ''}
+            </div>
+          </div>
+          <button class="btn btn-small btn-danger" onclick="delTodo('${t.id}')">删除</button>
+        </li>`;
+      }).join('')
+    : '<p class="empty">这里空空如也</p>';
+}
+
+function addTodo() {
+  const text = $('#text').value.trim();
+  if (!text) { toast('先写待办内容'); return; }
+  todos.push({
+    id: uid(),
+    text,
+    priority: $('#priority').value,
+    due: $('#due').value || '',
+    done: false,
+    created: Date.now(),
+  });
+  saveJSON(KEY, todos);
+  $('#text').value = '';
+  $('#due').value = '';
+  $('#text').focus();
+  render();
+}
+
+function toggleTodo(id) {
+  const t = todos.find(x => x.id === id);
+  if (t) { t.done = !t.done; saveJSON(KEY, todos); render(); }
+}
+
+function delTodo(id) {
+  todos = todos.filter(t => t.id !== id);
+  saveJSON(KEY, todos);
+  render();
+}
+
+$('#addBtn').onclick = addTodo;
+$('#text').addEventListener('keydown', e => { if (e.key === 'Enter') addTodo(); });
+$$('[data-filter]').forEach(b => b.onclick = () => { filter = b.dataset.filter; render(); });
+
+render();
+</script>
+</body>
+</html>

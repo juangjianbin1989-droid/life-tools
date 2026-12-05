@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>快递查询 - 生活小工具</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back" href="index.html">← 首页</a>
+  <h1>📦 快递查询</h1>
+</header>
+
+<main class="container">
+  <div class="card">
+    <p class="muted" style="margin-top:0">本站只帮你保存单号，不调用任何收费查询接口；点「去官网查询」会打开快递公司官网，在官网输入单号即可查物流。</p>
+    <label for="courier">快递公司</label>
+    <select id="courier"></select>
+    <label for="number">快递单号</label>
+    <input type="text" id="number" placeholder="粘贴运单号" autocomplete="off">
+    <label for="note">备注（可选）</label>
+    <input type="text" id="note" placeholder="例如：买的手机壳">
+    <button class="btn btn-block" id="addBtn">保存单号</button>
+  </div>
+
+  <div class="card">
+    <div class="btn-row" style="justify-content:flex-start">
+      <button class="btn btn-small" data-filter="all">全部</button>
+      <button class="btn btn-small btn-ghost" data-filter="transit">运输中</button>
+      <button class="btn btn-small btn-ghost" data-filter="done">已签收</button>
+    </div>
+    <ul class="list" id="list" style="margin-top:8px"></ul>
+  </div>
+</main>
+
+<script src="js/common.js"></script>
+<script>
+// 快递查询：单号只存在本地 localStorage（键 life-tools-kuaidi），
+// 查询一律跳转到快递公司官网，不使用任何第三方或收费接口。
+const COURIERS = {
+  '顺丰速运': 'https://www.sf-express.com/chn/sc/waybill/',
+  '中通快递': 'https://www.zto.com/',
+  '圆通速递': 'https://www.yto.net.cn/',
+  '申通快递': 'https://www.sto.cn/',
+  '韵达速递': 'https://www.yundaex.com/',
+  '京东物流': 'https://www.jdl.com/',
+  '中国邮政 EMS': 'https://www.ems.com.cn/',
+  '菜鸟': 'https://www.cainiao.com/',
+  '极兔速递': 'https://www.jtexpress.cn/',
+  '德邦快递': 'https://www.deppon.com/',
+};
+
+const KEY = 'life-tools-kuaidi';
+let parcels = loadJSON(KEY, []);
+let filter = 'all';
+
+$('#courier').innerHTML = Object.keys(COURIERS).map(c => `<option>${c}</option>`).join('');
+
+function render() {
+  $$('[data-filter]').forEach(b => {
+    b.className = 'btn btn-small' + (b.dataset.filter === filter ? '' : ' btn-ghost');
+  });
+  const list = parcels.filter(p =>
+    filter === 'all' ? true : filter === 'transit' ? !p.done : p.done
+  );
+  $('#list').innerHTML = list.length
+    ? list.map(p => `
+      <li class="item">
+        <div class="item-main">
+          <div class="item-title ${p.done ? 'done' : ''}">${esc(p.courier)} · ${esc(p.number)}</div>
+          <div class="item-sub">${p.note ? esc(p.note) + ' · ' : ''}保存于 ${esc(p.added)}</div>
+        </div>
+        <div class="item-actions">
+          <button class="btn btn-small btn-ghost" onclick="copyNo('${esc(p.number)}')">复制单号</button>
+          <a class="btn btn-small" href="${COURIERS[p.courier]}" target="_blank" rel="noopener" style="text-decoration:none">去官网查询</a>
+          <button class="btn btn-small ${p.done ? 'btn-ghost' : ''}" onclick="toggleDone('${p.id}')">${p.done ? '已签收 ✓' : '标记签收'}</button>
+          <button class="btn btn-small btn-danger" onclick="delParcel('${p.id}')">删除</button>
+        </div>
+      </li>`).join('')
+    : '<p class="empty">还没有保存的单号</p>';
+}
+
+function addParcel() {
+  const number = $('#number').value.trim();
+  if (!number) { toast('先填写快递单号'); return; }
+  parcels.unshift({
+    id: uid(),
+    courier: $('#courier').value,
+    number,
+    note: $('#note').value.trim(),
+    done: false,
+    added: todayStr(),
+  });
+  saveJSON(KEY, parcels);
+  $('#number').value = '';
+  $('#note').value = '';
+  toast('已保存单号');
+  render();
+}
+
+function copyNo(number) {
+  const done = () => toast('单号已复制');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(number).then(done).catch(() => fallbackCopy(number, done));
+  } else {
+    fallbackCopy(number, done);
+  }
+}
+
+function fallbackCopy(text, done) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) { toast('复制失败，请手动复制'); }
+  document.body.removeChild(ta);
+}
+
+function toggleDone(id) {
+  const p = parcels.find(x => x.id === id);
+  if (p) { p.done = !p.done; saveJSON(KEY, parcels); render(); }
+}
+
+function delParcel(id) {
+  parcels = parcels.filter(p => p.id !== id);
+  saveJSON(KEY, parcels);
+  render();
+}
+
+$('#addBtn').onclick = addParcel;
+$('#number').addEventListener('keydown', e => { if (e.key === 'Enter') addParcel(); });
+$$('[data-filter]').forEach(b => b.onclick = () => { filter = b.dataset.filter; render(); });
+
+render();
+</script>
+</body>
+</html>

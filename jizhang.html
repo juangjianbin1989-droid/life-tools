@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>家庭记账 - 生活小工具</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back" href="index.html">← 首页</a>
+  <h1>💰 家庭记账</h1>
+</header>
+
+<main class="container">
+  <div class="card">
+    <label for="month">查看月份</label>
+    <input type="month" id="month">
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-label">本月收入</div><div class="stat-value amount-in" id="sumIn">¥0.00</div></div>
+    <div class="stat"><div class="stat-label">本月支出</div><div class="stat-value amount-out" id="sumOut">¥0.00</div></div>
+    <div class="stat"><div class="stat-label">本月结余</div><div class="stat-value" id="sumBal">¥0.00</div></div>
+  </div>
+
+  <div class="card">
+    <h2 id="formTitle">记一笔</h2>
+    <div class="btn-row" style="justify-content:flex-start">
+      <button class="btn btn-small" id="typeOut">支出</button>
+      <button class="btn btn-small btn-ghost" id="typeIn">收入</button>
+    </div>
+    <label for="amount">金额（元）</label>
+    <input type="number" id="amount" min="0" step="0.01" placeholder="例如 25.5">
+    <label for="category">分类</label>
+    <select id="category"></select>
+    <div class="row">
+      <div><label for="date">日期</label><input type="date" id="date"></div>
+      <div class="grow"><label for="note">备注（可选）</label><input type="text" id="note" placeholder="例如：买菜"></div>
+    </div>
+    <button class="btn btn-block" id="submitBtn">添加</button>
+    <button class="btn btn-block btn-ghost" id="cancelEdit" style="display:none">取消修改</button>
+  </div>
+
+  <div class="card">
+    <h2>本月支出分类</h2>
+    <div id="breakdown"></div>
+  </div>
+
+  <div class="card">
+    <h2>本月明细</h2>
+    <ul class="list" id="list"></ul>
+  </div>
+</main>
+
+<script src="js/common.js"></script>
+<script>
+// 家庭记账：数据存在 localStorage，键 life-tools-jizhang
+const KEY = 'life-tools-jizhang';
+const EXP_CATS = ['餐饮', '交通', '购物', '居住', '娱乐', '医疗', '教育', '其他'];
+const INC_CATS = ['工资', '兼职', '理财', '红包', '其他'];
+
+let records = loadJSON(KEY, []);
+let curType = 'expense';
+let editingId = null;
+
+const monthEl = $('#month');
+monthEl.value = thisMonthStr();
+$('#date').value = todayStr();
+
+function fillCategories() {
+  const cats = curType === 'expense' ? EXP_CATS : INC_CATS;
+  $('#category').innerHTML = cats.map(c => `<option>${c}</option>`).join('');
+  // 切换收支类型时按钮样式跟着变
+  $('#typeOut').className = 'btn btn-small' + (curType === 'expense' ? '' : ' btn-ghost');
+  $('#typeIn').className = 'btn btn-small' + (curType === 'income' ? '' : ' btn-ghost');
+}
+
+function render() {
+  const month = monthEl.value;
+  const rows = records
+    .filter(r => r.date.slice(0, 7) === month)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+
+  let sumIn = 0, sumOut = 0;
+  const byCat = {};
+  rows.forEach(r => {
+    if (r.type === 'income') sumIn += r.amount;
+    else {
+      sumOut += r.amount;
+      byCat[r.category] = (byCat[r.category] || 0) + r.amount;
+    }
+  });
+  $('#sumIn').textContent = fmtMoney(sumIn);
+  $('#sumOut').textContent = fmtMoney(sumOut);
+  $('#sumBal').textContent = fmtMoney(sumIn - sumOut);
+
+  // 分类占比条
+  const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+  const max = cats.length ? cats[0][1] : 0;
+  $('#breakdown').innerHTML = cats.length
+    ? cats.map(([c, v]) => `
+      <div class="bar-row">
+        <span class="bar-label">${esc(c)}</span>
+        <span class="bar"><span class="bar-fill" style="width:${max ? (v / max * 100).toFixed(1) : 0}%"></span></span>
+        <span class="bar-value">${fmtMoney(v)}</span>
+      </div>`).join('')
+    : '<p class="empty">本月还没有支出记录</p>';
+
+  // 明细列表
+  $('#list').innerHTML = rows.length
+    ? rows.map(r => `
+      <li class="item">
+        <div class="item-main">
+          <div class="item-title">${esc(r.category)}${r.note ? ' · ' + esc(r.note) : ''}</div>
+          <div class="item-sub">${esc(r.date)}</div>
+        </div>
+        <span class="${r.type === 'income' ? 'amount-in' : 'amount-out'}">${r.type === 'income' ? '+' : '-'}${fmtMoney(r.amount)}</span>
+        <div class="item-actions">
+          <button class="btn btn-small btn-ghost" onclick="startEdit('${r.id}')">修改</button>
+          <button class="btn btn-small btn-danger" onclick="delRecord('${r.id}')">删除</button>
+        </div>
+      </li>`).join('')
+    : '<p class="empty">本月还没有记录，快记一笔吧</p>';
+}
+
+function startEdit(id) {
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  editingId = id;
+  curType = r.type;
+  fillCategories();
+  $('#amount').value = r.amount;
+  $('#category').value = r.category;
+  $('#date').value = r.date;
+  $('#note').value = r.note || '';
+  $('#formTitle').textContent = '修改记录';
+  $('#submitBtn').textContent = '保存修改';
+  $('#cancelEdit').style.display = '';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function delRecord(id) {
+  if (!confirm('确定删除这条记录吗？')) return;
+  records = records.filter(r => r.id !== id);
+  saveJSON(KEY, records);
+  render();
+}
+
+function resetForm() {
+  editingId = null;
+  $('#amount').value = '';
+  $('#note').value = '';
+  $('#date').value = todayStr();
+  $('#formTitle').textContent = '记一笔';
+  $('#submitBtn').textContent = '添加';
+  $('#cancelEdit').style.display = 'none';
+}
+
+$('#typeOut').onclick = () => { curType = 'expense'; fillCategories(); };
+$('#typeIn').onclick = () => { curType = 'income'; fillCategories(); };
+$('#cancelEdit').onclick = resetForm;
+monthEl.onchange = render;
+
+$('#submitBtn').onclick = () => {
+  const amount = parseFloat($('#amount').value);
+  if (!amount || amount <= 0) { toast('请填写大于 0 的金额'); return; }
+  const data = {
+    type: curType,
+    amount: Math.round(amount * 100) / 100,
+    category: $('#category').value,
+    date: $('#date').value || todayStr(),
+    note: $('#note').value.trim(),
+  };
+  if (editingId) {
+    const r = records.find(x => x.id === editingId);
+    Object.assign(r, data);
+    toast('已保存修改');
+  } else {
+    records.push({ id: uid(), ...data });
+    toast('已记一笔');
+  }
+  saveJSON(KEY, records);
+  resetForm();
+  render();
+};
+
+fillCategories();
+render();
+</script>
+</body>
+</html>

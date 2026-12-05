@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟 - 生活小工具</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back" href="index.html">← 首页</a>
+  <h1>🍅 番茄钟</h1>
+</header>
+
+<main class="container">
+  <div class="card center">
+    <div class="btn-row">
+      <button class="btn btn-small" data-mode="work">工作 25 分钟</button>
+      <button class="btn btn-small btn-ghost" data-mode="break">休息 5 分钟</button>
+      <button class="btn btn-small btn-ghost" data-mode="long">长休息 15 分钟</button>
+    </div>
+    <div class="muted" id="modeLabel" style="margin-top:14px">专注工作，别碰手机</div>
+    <div class="timer-display" id="display">25:00</div>
+    <div class="bar" style="height:10px"><div class="bar-fill" id="progress" style="width:0%"></div></div>
+    <div class="btn-row" style="margin-top:18px">
+      <button class="btn" id="startBtn">开始</button>
+      <button class="btn btn-ghost" id="resetBtn">重置</button>
+    </div>
+    <p class="muted" style="margin-top:16px">今日已完成 <strong id="doneCount" style="color:var(--primary)">0</strong> 个番茄 · 每完成 4 个番茄建议来一次长休息</p>
+  </div>
+  <p class="muted center">提示：时间到会响铃；关闭或刷新页面后计时会停止。</p>
+</main>
+
+<script src="js/common.js"></script>
+<script>
+// 番茄钟：纯前端计时，完成次数存在 localStorage，键 life-tools-fanqie-count
+const DUR = { work: 25 * 60, break: 5 * 60, long: 15 * 60 };
+const LABEL = {
+  work: '专注工作，别碰手机',
+  break: '休息一下，起来走走',
+  long: '长休息，好好放松',
+};
+
+let mode = 'work';
+let total = DUR.work;
+let left = total;
+let timerId = null;
+let done = loadJSON('life-tools-fanqie-count', 0);
+
+function fmt(s) {
+  const m = String(Math.floor(s / 60)).padStart(2, '0');
+  const sec = String(s % 60).padStart(2, '0');
+  return `${m}:${sec}`;
+}
+
+function paint() {
+  $('#display').textContent = fmt(left);
+  $('#modeLabel').textContent = LABEL[mode];
+  $('#progress').style.width = ((total - left) / total * 100).toFixed(1) + '%';
+  $('#doneCount').textContent = done;
+  document.title = `${fmt(left)} - ${mode === 'work' ? '专注中' : '休息中'} - 番茄钟`;
+  $$('[data-mode]').forEach(b => {
+    b.className = 'btn btn-small' + (b.dataset.mode === mode ? '' : ' btn-ghost');
+  });
+  $('#startBtn').textContent = timerId ? '暂停' : '开始';
+}
+
+/** 结束响铃：用 WebAudio 播三声短促提示音 */
+function beep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.25, 0.5].forEach(t => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.frequency.value = 880;
+      g.gain.setValueAtTime(0.15, ctx.currentTime + t);
+      o.start(ctx.currentTime + t);
+      o.stop(ctx.currentTime + t + 0.18);
+    });
+  } catch (e) { /* 不支持音频时静默跳过 */ }
+}
+
+function setMode(m) {
+  stopTimer();
+  mode = m;
+  total = DUR[m];
+  left = total;
+  paint();
+}
+
+function tick() {
+  left--;
+  if (left <= 0) {
+    stopTimer();
+    beep();
+    if (mode === 'work') {
+      done++;
+      saveJSON('life-tools-fanqie-count', done);
+      toast('一个番茄完成！该休息了');
+      // 每 4 个番茄后自动进长休息，否则短休息
+      setMode(done % 4 === 0 ? 'long' : 'break');
+    } else {
+      toast('休息结束，开始下一个番茄吧');
+      setMode('work');
+    }
+    return;
+  }
+  paint();
+}
+
+function stopTimer() {
+  if (timerId) { clearInterval(timerId); timerId = null; }
+}
+
+$('#startBtn').onclick = () => {
+  if (timerId) { stopTimer(); }
+  else { timerId = setInterval(tick, 1000); }
+  paint();
+};
+$('#resetBtn').onclick = () => {
+  stopTimer();
+  left = total;
+  paint();
+};
+$$('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
+paint();
+</script>
+</body>
+</html>

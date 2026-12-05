@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>今晚吃什么 - 生活小工具</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back" href="index.html">← 首页</a>
+  <h1>🍜 今晚吃什么</h1>
+</header>
+
+<main class="container">
+  <div class="card">
+    <div class="btn-row">
+      <button class="btn btn-small" data-cat="全部">全部</button>
+      <button class="btn btn-small btn-ghost" data-cat="荤菜">荤菜</button>
+      <button class="btn btn-small btn-ghost" data-cat="素菜">素菜</button>
+      <button class="btn btn-small btn-ghost" data-cat="主食">主食</button>
+      <button class="btn btn-small btn-ghost" data-cat="汤">汤</button>
+    </div>
+    <div class="big-display" id="dish">今晚吃什么？</div>
+    <div class="btn-row">
+      <button class="btn" id="pickBtn">随机选一个</button>
+      <button class="btn btn-ghost" id="againBtn">换一个</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>加一道自己的菜</h2>
+    <div class="row">
+      <input type="text" id="customName" class="grow" placeholder="菜名，例如：蒜香排骨" autocomplete="off">
+      <select id="customCat" style="max-width:110px">
+        <option>荤菜</option>
+        <option>素菜</option>
+        <option>主食</option>
+        <option>汤</option>
+      </select>
+      <button class="btn" id="addCustom">添加</button>
+    </div>
+    <ul class="list" id="customList" style="margin-top:8px"></ul>
+  </div>
+</main>
+
+<script src="js/common.js"></script>
+<script>
+// 今晚吃什么：内置菜谱 + 用户自加的菜（存在 localStorage，键 life-tools-chishenme-custom）
+const BUILTIN = [
+  { name: '西红柿炒鸡蛋', cat: '荤菜' }, { name: '宫保鸡丁', cat: '荤菜' },
+  { name: '麻婆豆腐', cat: '荤菜' }, { name: '红烧肉', cat: '荤菜' },
+  { name: '清蒸鲈鱼', cat: '荤菜' }, { name: '番茄牛腩', cat: '荤菜' },
+  { name: '回锅肉', cat: '荤菜' }, { name: '酸菜鱼', cat: '荤菜' },
+  { name: '糖醋排骨', cat: '荤菜' }, { name: '白灼虾', cat: '荤菜' },
+  { name: '土豆炖牛肉', cat: '荤菜' }, { name: '孜然羊肉', cat: '荤菜' },
+  { name: '烤鸡翅', cat: '荤菜' }, { name: '干锅花菜', cat: '素菜' },
+  { name: '蒜蓉西兰花', cat: '素菜' }, { name: '地三鲜', cat: '素菜' },
+  { name: '韭菜炒鸡蛋', cat: '素菜' }, { name: '凉拌黄瓜', cat: '素菜' },
+  { name: '手撕包菜', cat: '素菜' }, { name: '香菇青菜', cat: '素菜' },
+  { name: '蒸蛋羹', cat: '素菜' }, { name: '扬州炒饭', cat: '主食' },
+  { name: '牛肉面', cat: '主食' }, { name: '饺子', cat: '主食' },
+  { name: '馄饨', cat: '主食' }, { name: '凉皮', cat: '主食' },
+  { name: '紫菜蛋花汤', cat: '汤' }, { name: '冬瓜排骨汤', cat: '汤' },
+  { name: '银耳莲子汤', cat: '汤' }, { name: '麻辣香锅', cat: '荤菜' },
+];
+
+const KEY = 'life-tools-chishenme-custom';
+let custom = loadJSON(KEY, []);
+let curCat = '全部';
+let rolling = null;
+
+function pool() {
+  const all = [...BUILTIN, ...custom];
+  return curCat === '全部' ? all : all.filter(d => d.cat === curCat);
+}
+
+function renderCustom() {
+  $('#customList').innerHTML = custom.length
+    ? custom.map(d => `
+      <li class="item">
+        <div class="item-main">
+          <div class="item-title">${esc(d.name)}</div>
+          <div class="item-sub">${esc(d.cat)} · 我加的</div>
+        </div>
+        <button class="btn btn-small btn-danger" onclick="delCustom('${d.id}')">删除</button>
+      </li>`).join('')
+    : '<p class="empty">还没加自己的菜</p>';
+}
+
+function pick() {
+  const list = pool();
+  if (!list.length) { toast('这个分类下没有菜'); return; }
+  if (rolling) return;
+  // 滚动动画：快速轮换菜名，最后停在一道菜上
+  let n = 0;
+  rolling = setInterval(() => {
+    $('#dish').textContent = list[Math.floor(Math.random() * list.length)].name;
+    if (++n > 12) {
+      clearInterval(rolling);
+      rolling = null;
+      const final = list[Math.floor(Math.random() * list.length)];
+      $('#dish').textContent = final.name;
+    }
+  }, 60);
+}
+
+function addCustom() {
+  const name = $('#customName').value.trim();
+  if (!name) { toast('先写菜名'); return; }
+  custom.push({ id: uid(), name, cat: $('#customCat').value });
+  saveJSON(KEY, custom);
+  $('#customName').value = '';
+  renderCustom();
+  toast('已加入菜谱');
+}
+
+function delCustom(id) {
+  custom = custom.filter(d => d.id !== id);
+  saveJSON(KEY, custom);
+  renderCustom();
+}
+
+$$('[data-cat]').forEach(b => b.onclick = () => {
+  curCat = b.dataset.cat;
+  $$('[data-cat]').forEach(x => x.className = 'btn btn-small' + (x.dataset.cat === curCat ? '' : ' btn-ghost'));
+  $('#dish').textContent = '今晚吃什么？';
+});
+$('#pickBtn').onclick = pick;
+$('#againBtn').onclick = pick;
+$('#addCustom').onclick = addCustom;
+$('#customName').addEventListener('keydown', e => { if (e.key === 'Enter') addCustom(); });
+
+renderCustom();
+</script>
+</body>
+</html>

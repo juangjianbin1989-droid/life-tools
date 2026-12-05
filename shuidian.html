@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>水电费记录 - 生活小工具</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back" href="index.html">← 首页</a>
+  <h1>💡 水电费记录</h1>
+</header>
+
+<main class="container">
+  <div class="card">
+    <label for="month">查看月份</label>
+    <input type="month" id="month">
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-label">本月合计</div><div class="stat-value" id="monthTotal">¥0.00</div></div>
+    <div class="stat"><div class="stat-label">累计总支出</div><div class="stat-value" id="allTotal">¥0.00</div></div>
+  </div>
+
+  <div class="card">
+    <h2>记一笔费用</h2>
+    <div class="row">
+      <div>
+        <label for="type">类型</label>
+        <select id="type">
+          <option>水费</option>
+          <option>电费</option>
+          <option>燃气费</option>
+          <option>房租</option>
+          <option>其他</option>
+        </select>
+      </div>
+      <div>
+        <label for="billMonth">账期月份</label>
+        <input type="month" id="billMonth">
+      </div>
+    </div>
+    <label for="amount">金额（元）</label>
+    <input type="number" id="amount" min="0" step="0.01" placeholder="例如 86.5">
+    <label for="note">备注（可选）</label>
+    <input type="text" id="note" placeholder="例如：抄表数 1234">
+    <button class="btn btn-block" id="addBtn">添加</button>
+  </div>
+
+  <div class="card">
+    <h2>各类型累计</h2>
+    <div id="byType"></div>
+  </div>
+
+  <div class="card">
+    <h2>本月记录</h2>
+    <ul class="list" id="list"></ul>
+  </div>
+</main>
+
+<script src="js/common.js"></script>
+<script>
+// 水电费记录：数据存在 localStorage，键 life-tools-shuidian
+const KEY = 'life-tools-shuidian';
+let bills = loadJSON(KEY, []);
+
+$('#month').value = thisMonthStr();
+$('#billMonth').value = thisMonthStr();
+
+function render() {
+  const month = $('#month').value;
+  const monthRows = bills.filter(b => b.month === month);
+  const monthTotal = monthRows.reduce((s, b) => s + b.amount, 0);
+  const allTotal = bills.reduce((s, b) => s + b.amount, 0);
+  $('#monthTotal').textContent = fmtMoney(monthTotal);
+  $('#allTotal').textContent = fmtMoney(allTotal);
+
+  // 各类型累计（全部时间）
+  const byType = {};
+  bills.forEach(b => { byType[b.type] = (byType[b.type] || 0) + b.amount; });
+  const entries = Object.entries(byType).sort((a, b) => b[1] - a[1]);
+  const max = entries.length ? entries[0][1] : 0;
+  $('#byType').innerHTML = entries.length
+    ? entries.map(([t, v]) => `
+      <div class="bar-row">
+        <span class="bar-label">${esc(t)}</span>
+        <span class="bar"><span class="bar-fill" style="width:${max ? (v / max * 100).toFixed(1) : 0}%"></span></span>
+        <span class="bar-value">${fmtMoney(v)}</span>
+      </div>`).join('')
+    : '<p class="empty">还没有任何记录</p>';
+
+  // 本月明细
+  $('#list').innerHTML = monthRows.length
+    ? monthRows.map(b => `
+      <li class="item">
+        <div class="item-main">
+          <div class="item-title">${esc(b.type)}${b.note ? ' · ' + esc(b.note) : ''}</div>
+          <div class="item-sub">${esc(b.month)}</div>
+        </div>
+        <span class="amount-out">${fmtMoney(b.amount)}</span>
+        <button class="btn btn-small btn-danger" onclick="delBill('${b.id}')">删除</button>
+      </li>`).join('')
+    : '<p class="empty">本月还没有记录</p>';
+}
+
+function delBill(id) {
+  if (!confirm('确定删除这条记录吗？')) return;
+  bills = bills.filter(b => b.id !== id);
+  saveJSON(KEY, bills);
+  render();
+}
+
+$('#month').onchange = render;
+$('#addBtn').onclick = () => {
+  const amount = parseFloat($('#amount').value);
+  if (!amount || amount <= 0) { toast('请填写大于 0 的金额'); return; }
+  bills.push({
+    id: uid(),
+    type: $('#type').value,
+    month: $('#billMonth').value || thisMonthStr(),
+    amount: Math.round(amount * 100) / 100,
+    note: $('#note').value.trim(),
+  });
+  saveJSON(KEY, bills);
+  $('#amount').value = '';
+  $('#note').value = '';
+  toast('已记录');
+  render();
+};
+
+render();
+</script>
+</body>
+</html>

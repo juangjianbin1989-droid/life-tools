@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>购物清单 - 生活小工具</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back" href="index.html">← 首页</a>
+  <h1>🛒 购物清单</h1>
+</header>
+
+<main class="container">
+  <div class="card">
+    <div class="row">
+      <input type="text" id="name" class="grow" placeholder="要买什么？例如：鸡蛋" autocomplete="off">
+      <input type="number" id="qty" min="1" value="1" style="max-width:70px" title="数量">
+      <button class="btn" id="addBtn">添加</button>
+    </div>
+    <p class="muted" style="margin:12px 0 0">小提示：回车也可以添加；买到的东西打勾，买完一键清除。</p>
+  </div>
+
+  <div class="card">
+    <h2>清单 <span class="muted" id="counts"></span></h2>
+    <ul class="list" id="list"></ul>
+    <div class="btn-row" style="margin-top:14px">
+      <button class="btn btn-ghost btn-small" id="clearBought">清除已买</button>
+      <button class="btn btn-danger btn-small" id="clearAll">清空全部</button>
+    </div>
+  </div>
+</main>
+
+<script src="js/common.js"></script>
+<script>
+// 购物清单：数据存在 localStorage，键 life-tools-gouwu
+const KEY = 'life-tools-gouwu';
+let items = loadJSON(KEY, []);
+
+function render() {
+  const bought = items.filter(i => i.done).length;
+  $('#counts').textContent = `未买 ${items.length - bought} / 已买 ${bought}`;
+  $('#list').innerHTML = items.length
+    ? items.map(i => `
+      <li class="item">
+        <input type="checkbox" class="check" ${i.done ? 'checked' : ''} onchange="toggleItem('${i.id}')">
+        <div class="item-main">
+          <div class="item-title ${i.done ? 'done' : ''}">${esc(i.name)}</div>
+          <div class="item-sub">数量 × ${i.qty}</div>
+        </div>
+        <button class="btn btn-small btn-danger" onclick="delItem('${i.id}')">删除</button>
+      </li>`).join('')
+    : '<p class="empty">清单是空的，先加几样要买的东西吧</p>';
+}
+
+function addItem() {
+  const name = $('#name').value.trim();
+  const qty = Math.max(1, parseInt($('#qty').value, 10) || 1);
+  if (!name) { toast('先写要买的东西'); return; }
+  items.push({ id: uid(), name, qty, done: false });
+  saveJSON(KEY, items);
+  $('#name').value = '';
+  $('#qty').value = 1;
+  $('#name').focus();
+  render();
+}
+
+function toggleItem(id) {
+  const it = items.find(i => i.id === id);
+  if (it) { it.done = !it.done; saveJSON(KEY, items); render(); }
+}
+
+function delItem(id) {
+  items = items.filter(i => i.id !== id);
+  saveJSON(KEY, items);
+  render();
+}
+
+$('#addBtn').onclick = addItem;
+$('#name').addEventListener('keydown', e => { if (e.key === 'Enter') addItem(); });
+$('#clearBought').onclick = () => {
+  items = items.filter(i => !i.done);
+  saveJSON(KEY, items);
+  render();
+  toast('已清除买完的');
+};
+$('#clearAll').onclick = () => {
+  if (!items.length) return;
+  if (!confirm('确定清空整个清单吗？')) return;
+  items = [];
+  saveJSON(KEY, items);
+  render();
+};
+
+render();
+</script>
+</body>
+</html>

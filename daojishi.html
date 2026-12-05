@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>倒计时 / 纪念日 - 生活小工具</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back" href="index.html">← 首页</a>
+  <h1>📅 倒计时 / 纪念日</h1>
+</header>
+
+<main class="container">
+  <div class="card">
+    <label for="name">事件名称</label>
+    <input type="text" id="name" placeholder="例如：结婚纪念日 / 春节 / 考试" autocomplete="off">
+    <div class="row">
+      <div class="grow">
+        <label for="date">日期</label>
+        <input type="date" id="date">
+      </div>
+      <div>
+        <label for="kind">类型</label>
+        <select id="kind">
+          <option value="countdown">倒计时（未来）</option>
+          <option value="anniversary">纪念日（已过去）</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-block" id="addBtn">添加事件</button>
+  </div>
+
+  <div id="events"></div>
+</main>
+
+<script src="js/common.js"></script>
+<script>
+// 倒计时 / 纪念日：数据存在 localStorage，键 life-tools-daojishi
+// 每条事件：{ id, name, date: 'YYYY-MM-DD', kind: 'countdown' | 'anniversary' }
+const KEY = 'life-tools-daojishi';
+let events = loadJSON(KEY, []);
+
+function render() {
+  const wrap = $('#events');
+  if (!events.length) {
+    wrap.innerHTML = '<div class="card"><p class="empty">还没有事件，先加一个重要的日子吧</p></div>';
+    return;
+  }
+  const today = todayStr();
+  const sorted = [...events].sort((a, b) => {
+    // 未来的按日期从近到远；过去的按日期从近到远（绝对天数小的在前）
+    const da = diffDays(today, a.date);
+    const db = diffDays(today, b.date);
+    const ka = da >= 0 ? 0 : 1;
+    const kb = db >= 0 ? 0 : 1;
+    if (ka !== kb) return ka - kb;
+    return ka === 0 ? da - db : db - da;
+  });
+
+  wrap.innerHTML = sorted.map(e => {
+    const d = diffDays(today, e.date);
+    let big, sub;
+    if (d > 0) { big = `还有 ${d} 天`; sub = `${esc(e.date)} · ${e.kind === 'anniversary' ? '纪念日' : '倒计时'}`; }
+    else if (d === 0) { big = '就是今天！'; sub = `${esc(e.date)} · ${e.kind === 'anniversary' ? '纪念日' : '倒计时'}`; }
+    else { big = `已过去 ${-d} 天`; sub = `${esc(e.date)} · ${e.kind === 'anniversary' ? '纪念日' : '倒计时'}`; }
+    return `
+    <div class="card">
+      <div class="item" style="padding:0;border:none">
+        <div class="item-main">
+          <div class="item-title" style="font-size:17px;font-weight:600">${esc(e.name)}</div>
+          <div class="days-big">${big}</div>
+          <div class="item-sub">${sub}</div>
+        </div>
+        <button class="btn btn-small btn-danger" onclick="delEvent('${e.id}')">删除</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function addEvent() {
+  const name = $('#name').value.trim();
+  const date = $('#date').value;
+  if (!name) { toast('先写事件名称'); return; }
+  if (!date) { toast('先选日期'); return; }
+  events.push({ id: uid(), name, date, kind: $('#kind').value });
+  saveJSON(KEY, events);
+  $('#name').value = '';
+  $('#date').value = '';
+  toast('已添加');
+  render();
+}
+
+function delEvent(id) {
+  if (!confirm('确定删除这个事件吗？')) return;
+  events = events.filter(e => e.id !== id);
+  saveJSON(KEY, events);
+  render();
+}
+
+$('#addBtn').onclick = addEvent;
+$('#name').addEventListener('keydown', e => { if (e.key === 'Enter') addEvent(); });
+
+render();
+</script>
+</body>
+</html>
