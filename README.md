@@ -1,5 +1,9 @@
 # 生活小工具
 
+> 📦 打包下载：10 个工具一次拿走，离线 HTML 包 $9 —— [Get it on Gumroad](https://qwenyuna.gumroad.com/l/zkcydm)
+> 10 everyday life tools in one offline HTML pack ($9, no subscription, no account): https://qwenyuna.gumroad.com/l/zkcydm
+
+
 10 个原创日常小工具合集，全部是手写的纯前端代码（HTML + CSS + JavaScript），没有使用任何框架、没有后端、没有联网请求。
 
 ## 使用方法
