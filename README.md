@@ -1,10 +1,10 @@
 # 生活小工具
 
-> 📦 打包下载：10 个工具一次拿走，离线 HTML 包 $9 —— [Get it on Gumroad](https://qwenyuna.gumroad.com/l/zkcydm)
-> 10 everyday life tools in one offline HTML pack ($9, no subscription, no account): https://qwenyuna.gumroad.com/l/zkcydm
+> 📦 打包下载：11 个工具一次拿走，离线 HTML 包 $9 —— [Get it on Gumroad](https://qwenyuna.gumroad.com/l/zkcydm)
+> 11 everyday life tools in one offline HTML pack ($9, no subscription, no account): https://qwenyuna.gumroad.com/l/zkcydm
 
 
-10 个原创日常小工具合集，全部是手写的纯前端代码（HTML + CSS + JavaScript），没有使用任何框架、没有后端、没有联网请求。
+11 个原创日常小工具合集，全部是手写的纯前端代码（HTML + CSS + JavaScript），没有使用任何框架、没有后端、没有联网请求。
 
 ## 使用方法
 
@@ -24,6 +24,7 @@
 | 📦 快递查询 | 保存快递单号和快递公司，一键跳转到快递公司官网查物流；只存单号，不调用任何收费接口 |
 | 📅 倒计时 / 纪念日 | 添加重要日子，自动算还有几天（或已经过去几天），最近的日子排在前面 |
 | 🔁 订阅管理 | 记视频会员、云盘、话费等订阅，按月 / 季 / 年扣费自动推算下次扣费日，算每月和每年一共花多少，7 天内扣费的会提醒 |
+| ⚖️ 体重记录 | 每天记体重，画趋势折线图；填身高算 BMI 和健康区间，设目标体重看还差多少；同一天重复记录会覆盖，可导出 CSV |
 
 ## 技术说明
 
@@ -36,7 +37,7 @@
 
 ```
 life-tools/
-├── index.html          首页（10 个工具入口）
+├── index.html          首页（11 个工具入口）
 ├── css/style.css       共享样式
 ├── js/common.js        共享小助手（存储、格式化、提示）
 ├── jizhang.html        家庭记账
@@ -49,5 +50,6 @@ life-tools/
 ├── kuaidi.html         快递查询
 ├── daojishi.html       倒计时 / 纪念日
 ├── dingyue.html        订阅管理
+├── tizhong.html        体重记录
 └── README.md           本文件
 ```

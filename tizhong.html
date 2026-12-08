@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>体重记录 - 生活小工具</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .chart-wrap { overflow-x: auto; }
+  canvas { display: block; }
+  .bmi-tag { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #e8f5e9; color: #2e7d32; }
+  .bmi-tag.over { background: #fff3e0; color: #e65100; }
+  .bmi-tag.under { background: #e3f2fd; color: #1565c0; }
+  .trend-up { color: #c62828; }
+  .trend-down { color: #2e7d32; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="back" href="index.html">← 首页</a>
+  <h1>⚖️ 体重记录</h1>
+</header>
+
+<main class="container">
+  <div class="card">
+    <div class="row">
+      <input type="date" id="date" class="grow">
+      <input type="number" id="weight" class="grow" placeholder="体重（kg），例如 68.5" step="0.1" min="20" max="300" inputmode="decimal">
+      <button class="btn" id="addBtn">记录体重</button>
+    </div>
+    <p class="muted" style="margin:12px 0 0">同一天重复记录会覆盖当天的数据；数据只保存在本机浏览器里。</p>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <input type="number" id="height" class="grow" placeholder="身高（cm），例如 170" step="0.5" min="100" max="250" inputmode="decimal">
+      <input type="number" id="target" class="grow" placeholder="目标体重（kg），例如 65" step="0.1" min="20" max="300" inputmode="decimal">
+      <button class="btn btn-ghost" id="saveBtn">保存身高和目标</button>
+    </div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="card chart-wrap">
+    <h3 style="margin:0 0 8px">体重趋势</h3>
+    <canvas id="chart" width="640" height="240"></canvas>
+    <p class="muted" id="chartNote" style="margin:8px 0 0"></p>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <h3 style="margin:0">历史记录</h3>
+      <button class="btn btn-small btn-ghost" id="exportBtn">导出 CSV</button>
+    </div>
+    <div id="history" style="margin-top:8px"></div>
+  </div>
+</main>
+
+<script src="js/common.js"></script>
+<script>
+// 体重记录：数据存在 localStorage，键 life-tools-tizhong
+// 记录：{ date: 'YYYY-MM-DD', weight: 68.5 }，按日期升序保存
+// 设置：{ height: 170, target: 65 }，存在 life-tools-tizhong-settings
+const KEY = 'life-tools-tizhong';
+const SET_KEY = 'life-tools-tizhong-settings';
+let records = loadJSON(KEY, []);
+let settings = loadJSON(SET_KEY, { height: '', target: '' });
+
+$('#date').value = todayStr();
+$('#height').value = settings.height || '';
+$('#target').value = settings.target || '';
+
+/** 两位小数，带正负号（变化量用） */
+function fmtDelta(n) {
+  const v = Math.round(n * 10) / 10;
+  return (v > 0 ? '+' : '') + v.toFixed(1);
+}
+
+/** BMI 区间（中国成人参考标准） */
+function bmiInfo(bmi) {
+  if (bmi < 18.5) return { label: '偏瘦', cls: 'under' };
+  if (bmi < 24) return { label: '正常', cls: '' };
+  if (bmi < 28) return { label: '超重', cls: 'over' };
+  return { label: '肥胖', cls: 'over' };
+}
+
+function stats() {
+  const box = $('#stats');
+  if (!records.length) {
+    box.innerHTML = '';
+    return;
+  }
+  const sorted = [...records].sort((a, b) => a.date.localeCompare(b.date));
+  const latest = sorted[sorted.length - 1];
+  const first = sorted[0];
+  const prev = sorted.length > 1 ? sorted[sorted.length - 2] : null;
+  const h = parseFloat(settings.height);
+  const t = parseFloat(settings.target);
+
+  let bmiHtml = '<div class="stat-value">—</div>';
+  if (h && h > 0) {
+    const bmi = latest.weight / ((h / 100) * (h / 100));
+    const info = bmiInfo(bmi);
+    bmiHtml = `<div class="stat-value">${bmi.toFixed(1)} <span class="bmi-tag ${info.cls}">${info.label}</span></div>`;
+  }
+
+  let targetHtml = '<div class="stat-value">—</div>';
+  if (t && t > 0) {
+    const left = Math.round((latest.weight - t) * 10) / 10;
+    targetHtml = left <= 0
+      ? '<div class="stat-value" style="color:#2e7d32">已达标 🎉</div>'
+      : `<div class="stat-value">还差 ${left.toFixed(1)} kg</div>`;
+  }
+
+  box.innerHTML = `
+    <div class="stat"><div class="stat-label">最新体重</div><div class="stat-value">${latest.weight.toFixed(1)} kg</div><div class="stat-label">${latest.date}</div></div>
+    <div class="stat"><div class="stat-label">较首次变化</div><div class="stat-value ${latest.weight - first.weight > 0 ? 'trend-up' : 'trend-down'}">${fmtDelta(latest.weight - first.weight)} kg</div><div class="stat-label">首次 ${first.weight.toFixed(1)} kg</div></div>
+    <div class="stat"><div class="stat-label">较上次变化</div><div class="stat-value ${prev ? (latest.weight - prev.weight > 0 ? 'trend-up' : 'trend-down') : ''}">${prev ? fmtDelta(latest.weight - prev.weight) + ' kg' : '—'}</div><div class="stat-label">${prev ? prev.date : '只有一条记录'}</div></div>
+    <div class="stat"><div class="stat-label">BMI（按身高 ${h ? h + ' cm' : '未填'}）</div>${bmiHtml}</div>
+    <div class="stat"><div class="stat-label">目标体重</div>${targetHtml}<div class="stat-label">${t ? '目标 ' + t.toFixed(1) + ' kg' : '未设置目标'}</div></div>`;
+}
+
+/** 手绘折线图：横轴日期，纵轴体重；目标体重画虚线 */
+function drawChart() {
+  const c = $('#chart');
+  const ctx = c.getContext('2d');
+  const W = c.width, H = c.height;
+  ctx.clearRect(0, 0, W, H);
+  const note = $('#chartNote');
+
+  if (records.length < 2) {
+    ctx.fillStyle = '#999';
+    ctx.font = '14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(records.length ? '再记一天就能看到趋势线了' : '还没有记录，先记一次体重吧', W / 2, H / 2);
+    note.textContent = '';
+    return;
+  }
+
+  const sorted = [...records].sort((a, b) => a.date.localeCompare(b.date));
+  const ws = sorted.map(r => r.weight);
+  let min = Math.min(...ws), max = Math.max(...ws);
+  const t = parseFloat(settings.target);
+  if (t) { min = Math.min(min, t); max = Math.max(max, t); }
+  const pad = Math.max(1, (max - min) * 0.2);
+  min -= pad; max += pad;
+
+  const L = 44, R = 12, T = 14, B = 28;
+  const x = i => L + (W - L - R) * (sorted.length === 1 ? 0.5 : i / (sorted.length - 1));
+  const y = v => T + (H - T - B) * (1 - (v - min) / (max - min));
+
+  // 横线 + 刻度
+  ctx.strokeStyle = '#eee';
+  ctx.fillStyle = '#999';
+  ctx.font = '11px sans-serif';
+  ctx.textAlign = 'right';
+  for (let g = 0; g <= 4; g++) {
+    const v = min + (max - min) * g / 4;
+    const yy = y(v);
+    ctx.beginPath(); ctx.moveTo(L, yy); ctx.lineTo(W - R, yy); ctx.stroke();
+    ctx.fillText(v.toFixed(1), L - 6, yy + 4);
+  }
+
+  // 目标体重虚线
+  if (t) {
+    ctx.strokeStyle = '#e65100';
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(L, y(t)); ctx.lineTo(W - R, y(t)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#e65100';
+    ctx.textAlign = 'left';
+    ctx.fillText('目标 ' + t.toFixed(1) + ' kg', L + 4, y(t) - 5);
+  }
+
+  // 折线
+  ctx.strokeStyle = '#1976d2';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  sorted.forEach((r, i) => { i ? ctx.lineTo(x(i), y(r.weight)) : ctx.moveTo(x(0), y(r.weight)); });
+  ctx.stroke();
+  ctx.lineWidth = 1;
+
+  // 数据点 + 日期
+  ctx.fillStyle = '#1976d2';
+  ctx.font = '11px sans-serif';
+  ctx.textAlign = 'center';
+  sorted.forEach((r, i) => {
+    ctx.beginPath(); ctx.arc(x(i), y(r.weight), 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#666';
+    ctx.fillText(r.date.slice(5), x(i), H - 8);
+    ctx.fillStyle = '#1976d2';
+  });
+  note.textContent = `共 ${sorted.length} 条记录，${sorted[0].date} 至 ${sorted[sorted.length - 1].date}。`;
+}
+
+function renderHistory() {
+  const box = $('#history');
+  if (!records.length) {
+    box.innerHTML = '<p class="empty">还没有记录</p>';
+    return;
+  }
+  const sorted = [...records].sort((a, b) => b.date.localeCompare(a.date));
+  box.innerHTML = sorted.map((r, i) => {
+    const prev = sorted[i + 1];
+    const delta = prev ? ` <span class="${r.weight - prev.weight > 0 ? 'trend-up' : 'trend-down'}">(${fmtDelta(r.weight - prev.weight)} kg)</span>` : '';
+    return `
+    <div class="item">
+      <div class="item-main">
+        <div class="item-title">${r.weight.toFixed(1)} kg${delta}</div>
+        <div class="item-sub">${r.date}</div>
+      </div>
+      <div class="item-actions">
+        <button class="btn btn-small btn-danger" onclick="delRecord('${r.date}')">删除</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function render() {
+  stats();
+  drawChart();
+  renderHistory();
+}
+
+function addRecord() {
+  const date = $('#date').value;
+  const w = parseFloat($('#weight').value);
+  if (!date) { toast('请选日期'); return; }
+  if (!w || w < 20 || w > 300) { toast('请输入 20–300 之间的体重'); return; }
+  const i = records.findIndex(r => r.date === date);
+  if (i >= 0) {
+    records[i].weight = Math.round(w * 10) / 10;
+    toast('已更新 ' + date + ' 的体重');
+  } else {
+    records.push({ date, weight: Math.round(w * 10) / 10 });
+    toast('已记录 ' + w.toFixed(1) + ' kg');
+  }
+  saveJSON(KEY, records);
+  $('#weight').value = '';
+  render();
+}
+
+function delRecord(date) {
+  if (!confirm('确定删除 ' + date + ' 的记录吗？')) return;
+  records = records.filter(r => r.date !== date);
+  saveJSON(KEY, records);
+  render();
+}
+
+function saveSettings() {
+  const h = parseFloat($('#height').value);
+  const t = parseFloat($('#target').value);
+  if ($('#height').value && (!h || h < 100 || h > 250)) { toast('身高请输入 100–250 cm'); return; }
+  if ($('#target').value && (!t || t < 20 || t > 300)) { toast('目标体重请输入 20–300 kg'); return; }
+  settings = { height: h || '', target: t || '' };
+  saveJSON(SET_KEY, settings);
+  toast('已保存');
+  render();
+}
+
+function exportCSV() {
+  if (!records.length) { toast('没有记录可导出'); return; }
+  const sorted = [...records].sort((a, b) => a.date.localeCompare(b.date));
+  const csv = 'date,weight_kg\n' + sorted.map(r => `${r.date},${r.weight.toFixed(1)}`).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
+  a.download = '体重记录.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+$('#addBtn').onclick = addRecord;
+$('#saveBtn').onclick = saveSettings;
+$('#exportBtn').onclick = exportCSV;
+$('#weight').addEventListener('keydown', e => { if (e.key === 'Enter') addRecord(); });
+
+render();
+</script>
+</body>
+</html>
