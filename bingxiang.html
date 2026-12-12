@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>冰箱保质期 - 生活小工具</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .badge-expired { background: var(--danger-soft); color: var(--danger); }
+  .badge-soon { background: var(--amber-soft); color: var(--amber); }
+  .badge-ok { background: var(--success-soft); color: var(--success); }
+  .filter-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .filter-row .btn { flex: 0 0 auto; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="back" href="index.html">← 首页</a>
+  <h1>🧊 冰箱保质期</h1>
+</header>
+
+<main class="container">
+  <div class="card">
+    <h2 id="formTitle">添加食材</h2>
+    <label for="name">名称</label>
+    <input type="text" id="name" placeholder="例如：牛奶、鸡蛋、青菜" maxlength="40">
+    <div class="row">
+      <div>
+        <label for="category">分类</label>
+        <select id="category">
+          <option>蔬菜</option>
+          <option>水果</option>
+          <option>肉蛋奶</option>
+          <option>主食</option>
+          <option>调味料</option>
+          <option>零食饮料</option>
+          <option>其他</option>
+        </select>
+      </div>
+      <div>
+        <label for="place">存放位置</label>
+        <select id="place">
+          <option>冷藏</option>
+          <option>冷冻</option>
+          <option>常温</option>
+        </select>
+      </div>
+      <div>
+        <label for="quantity">数量（可选）</label>
+        <input type="text" id="quantity" placeholder="例如：2 盒" maxlength="20">
+      </div>
+    </div>
+    <label for="expiry">到期日期</label>
+    <input type="date" id="expiry">
+    <div class="row" style="margin-top:10px">
+      <button class="btn btn-ghost btn-small" data-days="1">明天到期</button>
+      <button class="btn btn-ghost btn-small" data-days="3">3 天后</button>
+      <button class="btn btn-ghost btn-small" data-days="7">7 天后</button>
+      <button class="btn btn-ghost btn-small" data-days="30">30 天后</button>
+    </div>
+    <button class="btn btn-block" id="saveBtn">添加</button>
+    <button class="btn btn-ghost btn-block" id="cancelBtn" style="display:none">取消修改</button>
+    <p class="muted" style="margin:12px 0 0">按到期日期从近到远排列；数据只保存在本机浏览器里，不会上传。</p>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="card">
+    <div class="filter-row" id="filters">
+      <button class="btn btn-small" data-filter="all">全部</button>
+      <button class="btn btn-small btn-ghost" data-filter="soon">3 天内到期</button>
+      <button class="btn btn-small btn-ghost" data-filter="expired">已过期</button>
+      <button class="btn btn-small btn-ghost" data-filter="冷藏">冷藏</button>
+      <button class="btn btn-small btn-ghost" data-filter="冷冻">冷冻</button>
+      <button class="btn btn-small btn-ghost" data-filter="常温">常温</button>
+    </div>
+    <input type="text" id="search" placeholder="搜索名称或分类">
+    <div id="list" style="margin-top:8px"></div>
+    <button class="btn btn-danger btn-block" id="clearExpiredBtn">清除全部已过期</button>
+  </div>
+</main>
+
+<script src="js/common.js"></script>
+<script>
+// 冰箱保质期：数据存在 localStorage，键 life-tools-bingxiang
+// 记录：{ id, name, category, place, quantity, expiry: 'YYYY-MM-DD' }
+const KEY = 'life-tools-bingxiang';
+let items = loadJSON(KEY, []);
+let filter = 'all';
+let editingId = null;
+
+function daysLeft(item) {
+  return diffDays(todayStr(), item.expiry);
+}
+
+function statusOf(item) {
+  const d = daysLeft(item);
+  if (d < 0) return { label: '已过期 ' + (-d) + ' 天', cls: 'badge-expired', key: 'expired' };
+  if (d === 0) return { label: '今天到期', cls: 'badge-soon', key: 'soon' };
+  if (d <= 3) return { label: '还剩 ' + d + ' 天', cls: 'badge-soon', key: 'soon' };
+  return { label: '还剩 ' + d + ' 天', cls: 'badge-ok', key: 'ok' };
+}
+
+function renderStats() {
+  const expired = items.filter(i => daysLeft(i) < 0).length;
+  const soon = items.filter(i => { const d = daysLeft(i); return d >= 0 && d <= 3; }).length;
+  $('#stats').innerHTML = `
+    <div class="stat"><div class="stat-label">食材总数</div><div class="stat-value">${items.length}</div></div>
+    <div class="stat"><div class="stat-label">3 天内到期</div><div class="stat-value" style="color:var(--amber)">${soon}</div></div>
+    <div class="stat"><div class="stat-label">已过期</div><div class="stat-value" style="color:var(--danger)">${expired}</div></div>`;
+  $('#clearExpiredBtn').style.display = expired ? '' : 'none';
+}
+
+function visibleItems() {
+  const q = $('#search').value.trim().toLowerCase();
+  return [...items]
+    .sort((a, b) => a.expiry.localeCompare(b.expiry) || a.name.localeCompare(b.name, 'zh-CN'))
+    .filter(i => {
+      if (filter === 'soon' && statusOf(i).key !== 'soon') return false;
+      if (filter === 'expired' && statusOf(i).key !== 'expired') return false;
+      if (['冷藏', '冷冻', '常温'].includes(filter) && i.place !== filter) return false;
+      if (q && !(i.name + i.category + i.place).toLowerCase().includes(q)) return false;
+      return true;
+    });
+}
+
+function renderList() {
+  const box = $('#list');
+  const list = visibleItems();
+  if (!items.length) {
+    box.innerHTML = '<p class="empty">冰箱还是空的，先添加一样食材吧</p>';
+    return;
+  }
+  if (!list.length) {
+    box.innerHTML = '<p class="empty">没有符合条件的食材</p>';
+    return;
+  }
+  box.innerHTML = list.map(i => {
+    const s = statusOf(i);
+    const sub = [i.category, i.place, i.quantity, '到期 ' + i.expiry].filter(Boolean).map(esc).join(' · ');
+    return `
+    <div class="item">
+      <div class="item-main">
+        <div class="item-title">${esc(i.name)} <span class="badge ${s.cls}">${s.label}</span></div>
+        <div class="item-sub">${sub}</div>
+      </div>
+      <div class="item-actions">
+        <button class="btn btn-small btn-ghost" onclick="editItem('${i.id}')">修改</button>
+        <button class="btn btn-small btn-ghost" onclick="useItem('${i.id}')">用完</button>
+        <button class="btn btn-small btn-danger" onclick="delItem('${i.id}')">删除</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function render() {
+  renderStats();
+  renderList();
+}
+
+function resetForm() {
+  editingId = null;
+  $('#formTitle').textContent = '添加食材';
+  $('#saveBtn').textContent = '添加';
+  $('#cancelBtn').style.display = 'none';
+  $('#name').value = '';
+  $('#quantity').value = '';
+  $('#expiry').value = '';
+  $('#category').value = '蔬菜';
+  $('#place').value = '冷藏';
+}
+
+function saveItem() {
+  const name = $('#name').value.trim();
+  const expiry = $('#expiry').value;
+  if (!name) { toast('请填写名称'); $('#name').focus(); return; }
+  if (!expiry) { toast('请选择到期日期'); $('#expiry').focus(); return; }
+  const data = {
+    name,
+    category: $('#category').value,
+    place: $('#place').value,
+    quantity: $('#quantity').value.trim(),
+    expiry,
+  };
+  if (editingId) {
+    const i = items.findIndex(x => x.id === editingId);
+    if (i >= 0) items[i] = { ...items[i], ...data };
+    toast('已保存修改');
+  } else {
+    items.push({ id: uid(), ...data });
+    toast('已添加 ' + name);
+  }
+  saveJSON(KEY, items);
+  resetForm();
+  render();
+}
+
+function editItem(id) {
+  const i = items.find(x => x.id === id);
+  if (!i) return;
+  editingId = id;
+  $('#formTitle').textContent = '修改食材';
+  $('#saveBtn').textContent = '保存修改';
+  $('#cancelBtn').style.display = '';
+  $('#name').value = i.name;
+  $('#category').value = i.category;
+  $('#place').value = i.place;
+  $('#quantity').value = i.quantity || '';
+  $('#expiry').value = i.expiry;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function useItem(id) {
+  const i = items.find(x => x.id === id);
+  items = items.filter(x => x.id !== id);
+  saveJSON(KEY, items);
+  if (editingId === id) resetForm();
+  toast(i ? i.name + ' 已用完' : '已移除');
+  render();
+}
+
+function delItem(id) {
+  const i = items.find(x => x.id === id);
+  if (!confirm('确定删除「' + (i ? i.name : '') + '」吗？')) return;
+  useItem(id);
+}
+
+$('#saveBtn').onclick = saveItem;
+$('#cancelBtn').onclick = resetForm;
+$('#search').addEventListener('input', renderList);
+$('#name').addEventListener('keydown', e => { if (e.key === 'Enter') saveItem(); });
+
+$$('#filters .btn').forEach(btn => {
+  btn.onclick = () => {
+    filter = btn.dataset.filter;
+    $$('#filters .btn').forEach(b => b.classList.toggle('btn-ghost', b !== btn));
+    renderList();
+  };
+});
+
+$$('[data-days]').forEach(btn => {
+  btn.onclick = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + Number(btn.dataset.days));
+    $('#expiry').value = todayStr(d);
+  };
+});
+
+$('#clearExpiredBtn').onclick = () => {
+  const n = items.filter(i => daysLeft(i) < 0).length;
+  if (!n) return;
+  if (!confirm('确定清除 ' + n + ' 样已过期食材吗？')) return;
+  items = items.filter(i => daysLeft(i) >= 0);
+  saveJSON(KEY, items);
+  resetForm();
+  toast('已清除 ' + n + ' 样过期食材');
+  render();
+};
+
+render();
+</script>
+</body>
+</html>
