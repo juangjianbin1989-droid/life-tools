@@ -1,7 +1,9 @@
 # 生活小工具
 
-> 📦 打包下载：11 个工具一次拿走，离线 HTML 包 $9 —— [Get it on Gumroad](https://qwenyuna.gumroad.com/l/zkcydm)
-> 11 everyday life tools in one offline HTML pack ($9, no subscription, no account): https://qwenyuna.gumroad.com/l/zkcydm
+> 📦 打包下载：12 个工具一次拿走，离线 HTML 包 $2买断 —— [Get it on Gumroad](https://qwenyuna.gumroad.com/l/zkcydm)
+> 12 Chinese household life tools for renters & small families, offline HTML pack ($2 one-time, no subscription, Chinese interface): https://qwenyuna.gumroad.com/l/zkcydm
+> 🧊 免费样品先试：冰箱保质期单文件版，免费下载试用再决定 —— https://qwenyuna.gumroad.com/l/spldca
+> Free sample first (fridge expiry tracker, single file): https://qwenyuna.gumroad.com/l/spldca
 
 
 12 个原创日常小工具合集，全部是手写的纯前端代码（HTML + CSS + JavaScript），没有使用任何框架、没有后端、没有联网请求。
