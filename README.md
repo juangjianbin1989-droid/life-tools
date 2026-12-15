@@ -1,12 +1,24 @@
 # 生活小工具
 
-> 📦 打包下载：12 个工具一次拿走，离线 HTML 包 $2买断 —— [Get it on Gumroad](https://qwenyuna.gumroad.com/l/zkcydm)
-> 12 Chinese household life tools for renters & small families, offline HTML pack ($2 one-time, no subscription, Chinese interface): https://qwenyuna.gumroad.com/l/zkcydm
+> 📦 打包下载：12 个工具一次拿走，离线 HTML 包 $10买断，单工具 $1 一个 —— [Get it on Gumroad](https://qwenyuna.gumroad.com/l/zkcydm)
+> 12 Chinese household life tools for renters & small families, offline HTML pack ($10 one-time, single tools $1 each, no subscription, Chinese interface): https://qwenyuna.gumroad.com/l/zkcydm
 > 🧊 免费样品先试：冰箱保质期单文件版，免费下载试用再决定 —— https://qwenyuna.gumroad.com/l/spldca
 > Free sample first (fridge expiry tracker, single file): https://qwenyuna.gumroad.com/l/spldca
 
 
 13 个原创日常小工具合集，全部是手写的纯前端代码（HTML + CSS + JavaScript），没有使用任何框架、没有后端、没有联网请求。
+
+## 界面预览
+
+<p align="center"><img src="screenshots/home.png" width="280" alt="首页"></p>
+
+| 家庭记账 | 购物清单 | 待办事项 | 今晚吃什么 |
+| --- | --- | --- | --- |
+| <img src="screenshots/jizhang.png" width="200" alt="家庭记账"> | <img src="screenshots/gouwu.png" width="200" alt="购物清单"> | <img src="screenshots/daiban.png" width="200" alt="待办事项"> | <img src="screenshots/chishenme.png" width="200" alt="今晚吃什么"> |
+| **水电费记录** | **习惯打卡** | **番茄钟** | **快递查询** |
+| <img src="screenshots/shuidian.png" width="200" alt="水电费记录"> | <img src="screenshots/xiguan.png" width="200" alt="习惯打卡"> | <img src="screenshots/fanqie.png" width="200" alt="番茄钟"> | <img src="screenshots/kuaidi.png" width="200" alt="快递查询"> |
+| **倒计时 / 纪念日** | **订阅管理** | **体重记录** | **冰箱保质期** |
+| <img src="screenshots/daojishi.png" width="200" alt="倒计时纪念日"> | <img src="screenshots/dingyue.png" width="200" alt="订阅管理"> | <img src="screenshots/tizhong.png" width="200" alt="体重记录"> | <img src="screenshots/bingxiang.png" width="200" alt="冰箱保质期"> |
 
 ## 使用方法
 
