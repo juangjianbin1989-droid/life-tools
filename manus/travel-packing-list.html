@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4efe8">
+  <title>旅行打包清单</title>
+  <style>
+    :root {
+      --bg: #f6f2ed;
+      --surface: rgba(255, 253, 250, .9);
+      --surface-strong: #fffdfb;
+      --text: #3e4547;
+      --muted: #8a9290;
+      --line: #e8e1da;
+      --accent: #6a9c91;
+      --accent-dark: #4f8277;
+      --accent-soft: #e2efeb;
+      --warm: #d99b73;
+      --danger: #c97873;
+      --shadow: 0 16px 45px rgba(107, 91, 77, .09);
+      --radius: 20px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 8% 4%, rgba(214, 232, 225, .7), transparent 28%),
+        radial-gradient(circle at 94% 10%, rgba(246, 222, 204, .65), transparent 26%),
+        var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-weight: 400;
+      line-height: 1.6;
+    }
+
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .app { width: min(1080px, calc(100% - 32px)); margin: 0 auto; padding: 42px 0 58px; }
+    .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+    .eyebrow { margin: 0 0 8px; color: var(--accent-dark); font-size: 13px; letter-spacing: .14em; }
+    h1 { margin: 0; font-size: clamp(30px, 5vw, 48px); font-weight: 400; letter-spacing: -.04em; line-height: 1.2; }
+    .subtitle { margin: 12px 0 0; color: var(--muted); font-size: 15px; }
+    .date-pill { flex: none; padding: 12px 16px; color: var(--accent-dark); background: rgba(255,255,255,.55); border: 1px solid rgba(106,156,145,.18); border-radius: 999px; font-size: 13px; }
+
+    .progress-card { display: grid; grid-template-columns: 148px 1fr auto; align-items: center; gap: 22px; padding: 22px 24px; background: var(--surface); border: 1px solid rgba(255,255,255,.8); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .progress-number { color: var(--accent-dark); font-size: 34px; letter-spacing: -.04em; }
+    .progress-meta { color: var(--muted); font-size: 13px; }
+    .bar { height: 10px; overflow: hidden; background: #e8eeeb; border-radius: 99px; }
+    .bar > span { display: block; width: 0; height: 100%; background: linear-gradient(90deg, var(--accent), #9ec8bc); border-radius: inherit; transition: width .25s ease; }
+    .progress-copy { display: flex; justify-content: space-between; margin-top: 8px; color: var(--muted); font-size: 12px; }
+    .progress-actions { display: flex; gap: 8px; }
+
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 24px 0 18px; }
+    .filters { display: flex; flex: 1; flex-wrap: wrap; gap: 8px; }
+    .filter-btn, .btn { border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.58); color: var(--muted); padding: 9px 14px; transition: .2s ease; }
+    .filter-btn:hover, .btn:hover { transform: translateY(-1px); border-color: #cfded9; color: var(--accent-dark); }
+    .filter-btn.active { background: var(--accent-soft); border-color: transparent; color: var(--accent-dark); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: white; }
+    .btn.ghost { background: transparent; }
+    .btn.danger { color: var(--danger); }
+    .btn.small { padding: 6px 10px; border-radius: 10px; font-size: 12px; }
+
+    .add-panel { display: grid; grid-template-columns: 1fr 150px auto; gap: 10px; margin-bottom: 24px; padding: 14px; background: rgba(255,255,255,.55); border: 1px dashed #d9d0c8; border-radius: 16px; }
+    input, select { width: 100%; border: 1px solid var(--line); border-radius: 11px; outline: none; background: var(--surface-strong); color: var(--text); padding: 10px 12px; }
+    input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(106,156,145,.12); }
+
+    .groups { display: grid; gap: 16px; }
+    .category { background: var(--surface); border: 1px solid rgba(255,255,255,.8); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+    .category-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid var(--line); }
+    .category-title { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 17px; font-weight: 400; }
+    .category-icon { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 10px; background: var(--accent-soft); font-size: 16px; }
+    .category-count { color: var(--muted); font-size: 12px; }
+    .items { padding: 5px 20px 8px; }
+    .item { display: flex; align-items: center; gap: 12px; min-height: 51px; border-bottom: 1px solid rgba(232,225,218,.72); }
+    .item:last-child { border-bottom: 0; }
+    .item.done { opacity: .55; }
+    .item.done .item-name { text-decoration: line-through; text-decoration-color: #aeb8b3; }
+    .check { appearance: none; flex: none; width: 20px; height: 20px; margin: 0; border: 1.5px solid #c8d3cf; border-radius: 7px; background: white; position: relative; cursor: pointer; }
+    .check:checked { background: var(--accent); border-color: var(--accent); }
+    .check:checked::after { content: "✓"; position: absolute; top: -3px; left: 3px; color: white; font-size: 16px; }
+    .item-name { flex: 1; font-size: 14px; }
+    .custom-tag { margin-left: 7px; padding: 2px 6px; border-radius: 5px; color: var(--accent-dark); background: var(--accent-soft); font-size: 10px; }
+    .delete-item { border: 0; background: transparent; color: #c8c0b8; padding: 6px; font-size: 16px; opacity: 0; transition: .2s; }
+    .item:hover .delete-item, .delete-item:focus { opacity: 1; }
+    .empty { padding: 30px 20px; color: var(--muted); text-align: center; font-size: 14px; }
+    .note { margin: 22px 0 0; color: var(--muted); text-align: center; font-size: 12px; }
+
+    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 5; place-items: center; padding: 20px; background: rgba(51, 56, 55, .28); backdrop-filter: blur(4px); }
+    .modal-backdrop.show { display: grid; }
+    .modal { width: min(420px, 100%); padding: 24px; background: var(--surface-strong); border-radius: 20px; box-shadow: 0 20px 70px rgba(52, 55, 53, .2); }
+    .modal h2 { margin: 0 0 8px; font-size: 20px; font-weight: 400; }
+    .modal p { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+    @media (max-width: 700px) {
+      .app { width: min(100% - 22px, 560px); padding-top: 26px; }
+      .hero { align-items: flex-start; flex-direction: column; gap: 14px; }
+      .date-pill { align-self: flex-start; }
+      .progress-card { grid-template-columns: 1fr; gap: 12px; padding: 18px; }
+      .progress-actions { justify-content: flex-start; }
+      .toolbar { align-items: stretch; }
+      .filters { width: 100%; }
+      .filter-btn { flex: 1; min-width: 72px; padding: 8px 9px; }
+      .add-panel { grid-template-columns: 1fr 1fr; }
+      .add-panel input { grid-column: 1 / -1; }
+      .add-panel .btn { grid-column: 1 / -1; }
+      .category-head { padding-left: 16px; padding-right: 16px; }
+      .items { padding-left: 16px; padding-right: 16px; }
+      .delete-item { opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">TRAVEL CHECKLIST</p>
+        <h1>旅行打包清单</h1>
+        <p class="subtitle">轻轻勾选，出发前确认每一件重要物品。</p>
+      </div>
+      <div class="date-pill" id="today"></div>
+    </header>
+
+    <section class="progress-card" aria-label="打包进度">
+      <div>
+        <div class="progress-number" id="progressPercent">0%</div>
+        <div class="progress-meta" id="progressText">0 / 0 件已打包</div>
+      </div>
+      <div>
+        <div class="bar" aria-hidden="true"><span id="progressBar"></span></div>
+        <div class="progress-copy"><span>打包进度</span><span id="remainingText">还有 0 件待打包</span></div>
+      </div>
+      <div class="progress-actions">
+        <button class="btn small" id="resetChecks">重置勾选</button>
+        <button class="btn small danger" id="restoreDefaults">恢复默认</button>
+      </div>
+    </section>
+
+    <div class="toolbar">
+      <div class="filters" id="filters" role="tablist" aria-label="分类筛选"></div>
+      <button class="btn ghost" id="toggleView">按清单分组</button>
+    </div>
+
+    <form class="add-panel" id="addForm">
+      <input id="itemInput" type="text" maxlength="30" placeholder="添加一件物品，例如：雨伞" autocomplete="off" required>
+      <select id="categorySelect" aria-label="选择物品类别"></select>
+      <button class="btn primary" type="submit">＋ 添加物品</button>
+    </form>
+
+    <section class="groups" id="groups"></section>
+    <p class="note">清单会自动保存在当前浏览器中，刷新页面也不会丢失。</p>
+  </main>
+
+  <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <h2 id="modalTitle">恢复默认清单？</h2>
+      <p>这会删除你添加的自定义物品，并将所有物品恢复为未打包状态。</p>
+      <div class="modal-actions">
+        <button class="btn" id="cancelModal">先不恢复</button>
+        <button class="btn primary" id="confirmRestore">确认恢复</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'travel-packing-list-v1';
+      const categories = [
+        { id: 'documents', name: '证件', icon: '🪪' },
+        { id: 'electronics', name: '电子', icon: '🔌' },
+        { id: 'clothes', name: '衣物', icon: '👕' },
+        { id: 'toiletries', name: '洗漱', icon: '🧴' },
+        { id: 'medicine', name: '药品', icon: '💊' },
+        { id: 'other', name: '其他', icon: '🧳' }
+      ];
+      const defaults = [
+        ['身份证 / 护照', 'documents'], ['驾照', 'documents'], ['车票 / 机票', 'documents'], ['酒店预订信息', 'documents'],
+        ['手机', 'electronics'], ['充电器', 'electronics'], ['充电宝', 'electronics'], ['耳机', 'electronics'],
+        ['内衣裤', 'clothes'], ['上衣', 'clothes'], ['裤子 / 裙子', 'clothes'], ['睡衣', 'clothes'], ['袜子', 'clothes'], ['舒适的鞋', 'clothes'],
+        ['牙刷牙膏', 'toiletries'], ['洗发水 / 沐浴露', 'toiletries'], ['护肤品', 'toiletries'], ['毛巾', 'toiletries'],
+        ['常用药', 'medicine'], ['感冒药', 'medicine'], ['创可贴', 'medicine'], ['防蚊液', 'medicine'],
+        ['雨伞', 'other'], ['纸巾 / 湿巾', 'other'], ['水杯', 'other'], ['墨镜', 'other']
+      ];
+
+      const $ = id => document.getElementById(id);
+      let state = loadState();
+      let activeFilter = 'all';
+      let grouped = true;
+
+      function makeItems() {
+        return defaults.map(([name, category], index) => ({ id: `default-${index}`, name, category, packed: false, custom: false }));
+      }
+      function loadState() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+          if (saved && Array.isArray(saved.items)) return saved;
+        } catch (error) { /* 使用默认数据 */ }
+        return { items: makeItems() };
+      }
+      function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+      function categoryById(id) { return categories.find(category => category.id === id) || categories[5]; }
+      function escapeHtml(text) { return String(text).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char])); }
+
+      function renderFilters() {
+        const counts = categories.map(category => state.items.filter(item => item.category === category.id).length);
+        $('filters').innerHTML = [
+          `<button class="filter-btn ${activeFilter === 'all' ? 'active' : ''}" data-filter="all">全部 <span>${state.items.length}</span></button>`,
+          ...categories.map((category, index) => `<button class="filter-btn ${activeFilter === category.id ? 'active' : ''}" data-filter="${category.id}">${category.name} <span>${counts[index]}</span></button>`)
+        ].join('');
+        $('filters').querySelectorAll('[data-filter]').forEach(button => button.addEventListener('click', () => { activeFilter = button.dataset.filter; render(); }));
+      }
+
+      function renderCategory(category, items) {
+        if (!items.length) return '';
+        const packedCount = items.filter(item => item.packed).length;
+        const sorted = [...items].sort((a, b) => Number(a.packed) - Number(b.packed));
+        return `<article class="category">
+          <div class="category-head"><h2 class="category-title"><span class="category-icon">${category.icon}</span>${category.name}</h2><span class="category-count">${packedCount} / ${items.length} 已打包</span></div>
+          <div class="items">${sorted.map(item => `<label class="item ${item.packed ? 'done' : ''}">
+            <input class="check" type="checkbox" data-id="${item.id}" ${item.packed ? 'checked' : ''} aria-label="${escapeHtml(item.name)}">
+            <span class="item-name">${escapeHtml(item.name)}${item.custom ? '<span class="custom-tag">自定义</span>' : ''}</span>
+            <button class="delete-item" type="button" data-delete="${item.id}" aria-label="删除 ${escapeHtml(item.name)}">×</button>
+          </label>`).join('')}</div>
+        </article>`;
+      }
+
+      function render() {
+        renderFilters();
+        const visible = state.items.filter(item => activeFilter === 'all' || item.category === activeFilter);
+        const groups = grouped ? categories.map(category => renderCategory(category, visible.filter(item => item.category === category.id))).join('') : renderFlat(visible);
+        $('groups').innerHTML = groups || '<div class="empty">这个分类还没有物品，试试添加一件吧。</div>';
+        $('groups').querySelectorAll('.check').forEach(check => check.addEventListener('change', () => {
+          const item = state.items.find(item => item.id === check.dataset.id);
+          if (item) { item.packed = check.checked; saveState(); render(); }
+        }));
+        $('groups').querySelectorAll('[data-delete]').forEach(button => button.addEventListener('click', () => {
+          state.items = state.items.filter(item => item.id !== button.dataset.delete); saveState(); render();
+        }));
+        updateProgress();
+        $('toggleView').textContent = grouped ? '按清单展示' : '按类别分组';
+      }
+
+      function renderFlat(items) {
+        const sorted = [...items].sort((a, b) => Number(a.packed) - Number(b.packed));
+        return `<article class="category"><div class="items">${sorted.map(item => {
+          const category = categoryById(item.category);
+          return `<label class="item ${item.packed ? 'done' : ''}"><input class="check" type="checkbox" data-id="${item.id}" ${item.packed ? 'checked' : ''} aria-label="${escapeHtml(item.name)}"><span class="item-name"><span class="category-count">${category.name} · </span>${escapeHtml(item.name)}${item.custom ? '<span class="custom-tag">自定义</span>' : ''}</span><button class="delete-item" type="button" data-delete="${item.id}" aria-label="删除 ${escapeHtml(item.name)}">×</button></label>`;
+        }).join('')}</div></article>`;
+      }
+
+      function updateProgress() {
+        const total = state.items.length;
+        const packed = state.items.filter(item => item.packed).length;
+        const percent = total ? Math.round(packed / total * 100) : 0;
+        $('progressPercent').textContent = `${percent}%`;
+        $('progressText').textContent = `${packed} / ${total} 件已打包`;
+        $('remainingText').textContent = total - packed ? `还有 ${total - packed} 件待打包` : '全部打包完成，旅途愉快';
+        $('progressBar').style.width = `${percent}%`;
+      }
+
+      function populateCategorySelect() { $('categorySelect').innerHTML = categories.map(category => `<option value="${category.id}">${category.name}</option>`).join(''); }
+      function resetChecks() { state.items.forEach(item => item.packed = false); saveState(); render(); }
+      function restoreDefaults() { state = { items: makeItems() }; activeFilter = 'all'; saveState(); render(); closeModal(); }
+      function closeModal() { $('modalBackdrop').classList.remove('show'); }
+
+      $('addForm').addEventListener('submit', event => {
+        event.preventDefault();
+        const input = $('itemInput');
+        const name = input.value.trim();
+        if (!name) return;
+        state.items.push({ id: `custom-${Date.now()}-${Math.random().toString(16).slice(2)}`, name, category: $('categorySelect').value, packed: false, custom: true });
+        saveState(); input.value = ''; render(); input.focus();
+      });
+      $('resetChecks').addEventListener('click', resetChecks);
+      $('restoreDefaults').addEventListener('click', () => $('modalBackdrop').classList.add('show'));
+      $('cancelModal').addEventListener('click', closeModal);
+      $('confirmRestore').addEventListener('click', restoreDefaults);
+      $('modalBackdrop').addEventListener('click', event => { if (event.target === $('modalBackdrop')) closeModal(); });
+      $('toggleView').addEventListener('click', () => { grouped = !grouped; render(); });
+      document.addEventListener('keydown', event => { if (event.key === 'Escape') closeModal(); });
+
+      $('today').textContent = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date());
+      populateCategorySelect();
+      render();
+    })();
+  </script>
+</body>
+</html>
